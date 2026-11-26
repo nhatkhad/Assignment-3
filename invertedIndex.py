@@ -6,13 +6,20 @@ from pathlib import Path
 from collections import Counter
 import json
 import math
+import re
 
+#SCORING AND TEXT EXTRACTION
 def idf(term, index, N):
+    """
+    this method helps the calculate the inverse document frequency. We chose this using base-10 log 
+    """
     df = len(index[term])
     return math.log10(N / df)
 
 def read(file):
-    
+    """
+    reads the json file and extracts the HTML from the content field for purely clean text
+    """
     try:
         with open(file, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -29,8 +36,11 @@ def read(file):
         print(f"Error: {e}")
         return ""
 
-
+#TOKENIZATION
 def tokenize(text):
+    """
+    converts text to lower case and extracts alphanumberic ascii tokens in one pass
+    """
     fileList = []
     delimiters = set("_- \t\n.,*!?;:()[]/{}\"'")
 
@@ -50,8 +60,13 @@ def tokenize(text):
         fileList.append(text[start:])
 
     return fileList
+
+#INDEX CONSTRUCTION
     
 def updateIndex(index, freq, fId):
+    """
+    appends the document id and the term frequencies into the inverted index
+    """
     for token, tf in freq.items():
 
         if token not in index:
@@ -60,44 +75,49 @@ def updateIndex(index, freq, fId):
         index[token].append((fId, tf))
     return
 
-def ranked_search(query, index, N):
-    terms = tokenize(query)
+def load_seek_table(seek_file):
+    with open(seek_file, "r", encoding="utf-8") as f:
+        return json.load(f)
 
-    scores = {}
-    doc_sets = []
+def get_postings(term, index_file, seek_table):
 
-    for term in terms:
-        if term not in index:
-            return []
+    if term not in seek_table:
+        return None
+    #proof that we are reading the files from the disk and not loaded from the main memory
 
-        docs = set()
-        term_idf = idf(term, index, N)
-        for docID, tf in index[term]:
-            docs.add(docID)
+    #print(f"Seeking to byte {seek_table[term]} for '{term}'")
+    
+    with open(index_file, "r", encoding="utf-8") as f:
 
-            
+        f.seek(seek_table[term])
 
-            scores[docID] = (
-                scores.get(docID, 0)
-                + tf * term_idf
-            )
+        return f.readline().strip()
 
-        doc_sets.append(docs)
+def parse_posting(line):
 
-    valid_docs = set.intersection(*doc_sets)
+    postings = []
 
-    results = []
+    if ":" not in line:
+        return postings
 
-    for docID in valid_docs:
-        results.append((docID, scores[docID]))
+    _, posting_data = line.split(":", 1)
 
-    return sorted(
-        results,
-        key=lambda x: x[1],
-        reverse=True
+    matches = re.findall(
+        r"\(dID(\d+),tf([0-9.]+)\)",
+        posting_data
     )
 
+    for docID, tf in matches:
+        postings.append(
+            (int(docID), float(tf))
+        )
+
+    return postings
+
 def inverseIndex(folder):
+    """
+    goes through all the extracted files and builds the invrted index and URL lookup
+    """
     index = {}
     docMap = {}
     fId = 0
@@ -116,68 +136,165 @@ def inverseIndex(folder):
         updateIndex(index, freq, fId)
     return index, docMap
 
-def create_txt(index, output_file):
-
-    with open(output_file, "w", encoding="utf-8") as f:
+def create_index_file(index, index_file, seek_file):
+    """
+    makes a human readable file for the inverted text where it is sorted alphabetically by term
+    """
+    seek_table = {}
+    with open(index_file, "w", encoding="utf-8") as f:
         for word in sorted(index.keys()):
-            f.write(f"{word}: ")
+
+            # Save the byte position
+            seek_table[word] = f.tell()
 
             postings = []
+
             for doc_id, frequency in index[word]:
-                postings.append(
-                    f"(dID{doc_id}, tf{frequency})"
-                )
+                postings.append(f"(dID{doc_id},tf{frequency})")
 
-            f.write(", ".join(postings))
-            f.write("\n")
+            f.write(f"{word}:"+ ",".join(postings)+ "\n")
+
+    # Save the index-of-index
+    with open(seek_file, "w", encoding="utf-8") as f:
+        json.dump(seek_table, f)
 
 
-def main():
-    #zipfile
+#RANKED QUERY RETRIEVAL
+
+
+
+def ranked_search(query, seek_table, index_file, N):
+    """
+    Executes AND boolean ranked search using postings
+    retrieved from disk through the seek table.
+    """
+
+    terms = tokenize(query)
+
+    scores = {}
+    doc_sets = []
+
+    for term in terms:
+
+        if term not in seek_table:
+            return []
+
+        line = get_postings(term, index_file, seek_table)
+        
+        postings = parse_posting(line)
+
+        if not postings:
+            return []
+
+        docs = set()
+
+        df = len(postings)
+
+        term_idf = math.log10(N / df)
+
+        for docID, tf in postings:
+
+            docs.add(docID)
+
+            scores[docID] = (scores.get(docID, 0)+ (tf * term_idf))
+
+        doc_sets.append(docs)
+
+    valid_docs = set.intersection(*doc_sets)
+
+    results = []
+
+    for docID in valid_docs:
+        results.append((docID, scores[docID]))
+
+    return sorted(results, key=lambda x: x[1], reverse=True)
+
+def load_docMap():
+
+    with open("docMap.json","r",encoding="utf-8") as f:
+
+        return json.load(f)
+# index and search
+# PIPELINE ORCHESTRATION AND CLI LOOP
+def build_index():
+
     zip_path = "developer.zip"
 
-    #output file
-    output_file = "inverted_index.txt"
+    index_file = "inverted_index.txt"
+    seek_file = "index_of_index.json"
 
-    #temporary directory
     with tempfile.TemporaryDirectory() as temp_dir:
-        #zipfile
+
         with zipfile.ZipFile(zip_path, "r") as zip_ref:
             zip_ref.extractall(temp_dir)
 
-        #find all json file
-        json_files = sorted(Path(temp_dir).rglob("*.json"))
+        json_files = sorted(
+            Path(temp_dir).rglob("*.json")
+        )
 
         print(f"Found {len(json_files)} JSON files.")
 
-        #inverted index
         index, docMap = inverseIndex(json_files)
         print("Documents:", len(docMap))
         print("Terms:", len(index))
-        N = len(docMap)
-        # Write the index to a text file
-        create_txt(index, output_file)
 
-        while True:
-            query = input("\nSearch: ")
+        create_index_file(index, index_file, seek_file)
 
-            if query.lower() == "quit":
-                break
+        with open( "docMap.json","w", encoding="utf-8") as f:
+            json.dump(docMap, f)
 
-            results = ranked_search(query, index, N)
+        print("Index build complete.")
 
-            print("\nTop Results:")
-            for rank, (docID, score) in enumerate(results[:5], start=1):
-                print(f"{rank}. {docMap[docID]}")
-        #num_documents = len(json_files)
-       # num_unique_words = len(index)
-       # index_size_kb = Path("inverted_index.txt").stat().st_size / 1024
-    
-    #print(f"Inverted index saved to: {output_file}")
+def search():
 
-    #print(f"Indexed Documents : {num_documents:,}")
-    #print(f"Unique Words      : {num_unique_words:,}")
-    #print(f"Index Size        : {index_size_kb:,.2f} KB")
+    print("Loading seek table...")
+
+    seek_table = load_seek_table("index_of_index.json")
+
+    docMap = load_docMap()
+
+    N = len(docMap)
+
+    print("Search ready.")
+
+    while True:
+
+        query = input("\nSearch: ")
+
+        if query.lower() == "quit":
+            break
+
+        results = ranked_search(query, seek_table, "inverted_index.txt", N)
+
+        print("\nTop Results:")
+
+        for rank, (docID, score) in enumerate(results[:5],start=1):
+
+            print(f"{rank}. "f"{docMap[str(docID)]}")
+
+
+
 
 if __name__ == "__main__":
-    main()
+
+    if len(sys.argv) < 2:
+
+        print(
+            "Possible Usage:\n"
+            "python3 invertedIndex.py build\n"
+            "python3 invertedIndex.py search"
+        )
+
+        sys.exit(1)
+
+    if sys.argv[1] == "build":
+
+        build_index()
+
+    elif sys.argv[1] == "search":
+
+        search()
+
+    else:
+
+        print("Invalid command")
