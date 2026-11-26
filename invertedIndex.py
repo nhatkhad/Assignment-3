@@ -20,23 +20,44 @@ def idf(term, index, N):
 
 def read(file):
     """
-    reads the json file and extracts the HTML from the content field for purely clean text
+    reads the json file, extracts text, and applies weighting for important HTML tags
     """
     try:
         with open(file, "r", encoding="utf-8") as f:
             data = json.load(f)
 
-        soup = BeautifulSoup(
-            data["content"],
-            "html.parser"
-        )
+        soup = BeautifulSoup(data["content"],"html.parser")
 
-        return soup.get_text(" ")
+        freq = Counter()
+
+#below here is the weighted frequency counter basically body gets 1 point, title gets 3, header gets 2, bold gets 1
+        #base weight for all visible text
+        body_text = soup.get_text(" ")
+
+        for token in stem_tokens(tokenize(body_text)):
+            freq[token] += 1
+
+        #title boost (+3)
+        for tag in soup.find_all("title"):
+            for token in stem_tokens(tokenize(tag.get_text(" "))):
+                freq[token] += 3
+
+        #heading boost (+2)
+        for tag in soup.find_all(["h1", "h2", "h3"]):
+            for token in stem_tokens(tokenize(tag.get_text(" "))):
+                freq[token] += 2
+
+        #bold boost (+1)
+        for tag in soup.find_all(["b", "strong"]):
+            for token in stem_tokens(tokenize(tag.get_text(" "))):
+                freq[token] += 1
+
+        return freq
 
     except Exception as e:
         print(f"Skipping problematic file: {file}")
         print(f"Error: {e}")
-        return ""
+        return None
 
 #TOKENIZATION
 def tokenize(text):
@@ -132,16 +153,16 @@ def inverseIndex(folder):
 
     for files in folder:
         
-        text = read(files)
-        if not text:
+        freq = read(files)
+        if not freq:
             continue
+       
         fId += 1
+        
         with open(files, "r", encoding="utf-8") as f:
             data = json.load(f)
+        
         docMap[fId] = data["url"]
-        tokens = tokenize(text)
-        tokens = stem_tokens(tokens)
-        freq = Counter(tokens)
         updateIndex(index, freq, fId)
     return index, docMap
 
