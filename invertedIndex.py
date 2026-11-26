@@ -4,10 +4,12 @@ import tempfile
 from bs4 import BeautifulSoup
 from pathlib import Path
 from collections import Counter
+from nltk.stem import PorterStemmer
 import json
 import math
 import re
-
+#global
+ps = PorterStemmer()
 #SCORING AND TEXT EXTRACTION
 def idf(term, index, N):
     """
@@ -60,6 +62,12 @@ def tokenize(text):
         fileList.append(text[start:])
 
     return fileList
+
+def stem_tokens(tokens):
+    """
+    stems all tokens using Porter stemming
+    """
+    return [ps.stem(token) for token in tokens]
 
 #INDEX CONSTRUCTION
     
@@ -132,6 +140,7 @@ def inverseIndex(folder):
             data = json.load(f)
         docMap[fId] = data["url"]
         tokens = tokenize(text)
+        tokens = stem_tokens(tokens)
         freq = Counter(tokens)
         updateIndex(index, freq, fId)
     return index, docMap
@@ -170,6 +179,7 @@ def ranked_search(query, seek_table, index_file, N):
     """
 
     terms = tokenize(query)
+    terms = stem_tokens(terms)
 
     scores = {}
     doc_sets = []
