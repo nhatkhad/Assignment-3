@@ -8,6 +8,7 @@ from nltk.stem import PorterStemmer
 import json
 import math
 import re
+import time
 #global
 ps = PorterStemmer()
 #SCORING AND TEXT EXTRACTION
@@ -294,9 +295,13 @@ def search():
 
         if query.lower() == "quit":
             break
-
+        start = time.perf_counter()
         results = ranked_search(query, seek_table, "inverted_index.txt", N)
+        end = time.perf_counter()
 
+        elapsed_ms = (end - start) * 1000
+
+        print(f"\nQuery time: {elapsed_ms:.2f} ms")
         print("\nTop Results:")
 
         for rank, (docID, score) in enumerate(results[:5],start=1):
