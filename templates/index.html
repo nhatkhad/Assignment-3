@@ -200,7 +200,7 @@
     {% if query %}
 
         <div class="info">
-            Found <strong>{{ results|length }} results</strong>
+            Found <strong>{{ result_count }} results</strong>
             in {{ "%.2f"|format(search_time) }} ms
         </div>
 
@@ -215,7 +215,7 @@
                     </a>
 
                     <div class="score">
-                        Relevance score: {{ "%.6f"|format(result.score) }}
+                        Relevance score: {{ "%.4f"|format(result.score) }}
                     </div>
 
                 </div>

@@ -17,6 +17,8 @@ def home():
     results = []
     query = ""
     search_time = 0
+    result_count = 0
+
 
     if request.method == "POST":
 
@@ -30,7 +32,8 @@ def home():
             "inverted_index.txt",
             N
         )
-
+        result_count = len(ranked_results)
+        print("Result count:", result_count)
         end = time.perf_counter()
 
         search_time = (end - start) * 1000
@@ -46,7 +49,8 @@ def home():
         "index.html",
         results=results,
         query=query,
-        search_time=search_time
+        search_time=search_time,
+        result_count=result_count
     )
 
 
