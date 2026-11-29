@@ -1,0 +1,29 @@
+Test Queries:
+running -query performed poorly because documents contains related words to run like runs or running that were treated as different tokens
+students -plural form of student was indexed different from studet causing relevant documents to be missed
+research professor -multiword query often returned few or poorly ranked results due to terms and no additional ranking
+python programming -many documents contain these common technical terms making it difficult to distinguish relevant pages
+search engine -query initially produced broaad results because both words appear frequently
+computer -term is very broad, appears in many documents
+data -term is very broad, appears in many documents
+run -only exact word form run was matched
+runs -only exact word form runs was matched
+runner -only exact word form runner was matched
+cristina lopez 
+mondego
+information retrieval
+computer science
+machine learning
+artificial intelligence
+software engineering
+web search
+data mining
+university california irvine
+
+
+FIXES to make query better IMPROVEMENTS:
+- Added Porter stemming so different word forms map to the same stem.
+- Added weighted frequencies for title tags (+3).
+- Added weighted frequencies for heading tags (+2).
+- Added weighted frequencies for bold/strong tags (+1).
+- Used TF-IDF ranking to reduce the influence of common words.
