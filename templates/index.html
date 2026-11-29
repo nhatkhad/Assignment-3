@@ -1,0 +1,242 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>UCI ICS Search Engine</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 60px 24px;
+            color: #263238;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+
+        .zot {
+            display: inline-block;
+            background: #0064a4;
+            color: #ffd200;
+            font-weight: bold;
+            font-size: 13px;
+            letter-spacing: 2px;
+            padding: 7px 14px;
+            border-radius: 20px;
+            margin-bottom: 15px;
+        }
+
+        h1 {
+            color: #0064a4;
+            text-align: center;
+            font-size: 36px;
+            margin: 0 0 10px;
+        }
+
+        .subtitle {
+            color: #6b7280;
+            font-size: 15px;
+        }
+
+        form {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 30px;
+            background: white;
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+        }
+
+        input {
+            flex: 1;
+            padding: 15px;
+            font-size: 16px;
+            border: 1px solid #e0e5eb;
+            border-radius: 8px;
+            outline: none;
+            transition: border 0.2s, box-shadow 0.2s;
+        }
+
+        input:focus {
+            border-color: #0064a4;
+            box-shadow: 0 0 0 3px rgba(0, 100, 164, 0.12);
+        }
+
+        button {
+            padding: 14px 24px;
+            background-color: #0064a4;
+            color: #ffd200;
+            font-size: 15px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s;
+        }
+
+        button:hover {
+            background-color: #004f82;
+            transform: translateY(-1px);
+        }
+
+        .info {
+            color: #6b7280;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .info strong {
+            color: #0064a4;
+        }
+
+        .result {
+            background: white;
+            padding: 22px;
+            margin-bottom: 16px;
+            border-radius: 12px;
+            border-left: 4px solid #ffd200;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .result:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 16px rgba(0, 0, 0, 0.09);
+        }
+
+        .result a {
+            color: #0064a4;
+            font-weight: bold;
+            font-size: 16px;
+            text-decoration: none;
+            word-break: break-word;
+        }
+
+        .result a:hover {
+            color: #004f82;
+            text-decoration: underline;
+        }
+
+        .score {
+            color: #9ca3af;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        .empty {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            color: #6b7280;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 45px;
+            font-size: 13px;
+            color: #9ca3af;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 35px 16px;
+            }
+
+            h1 {
+                font-size: 28px;
+            }
+
+            form {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <div class="zot">ZOT ZOT ZOT</div>
+        <h1>UCI Search Engine</h1>
+        <div class="subtitle">
+            Search the web of UCI
+        </div>
+    </div>
+
+    <form method="POST">
+        <input
+            type="text"
+            name="query"
+            placeholder="What are you looking for?"
+            value="{{ query }}"
+            required
+        >
+
+        <button type="submit">Search</button>
+    </form>
+
+    {% if query %}
+
+        <div class="info">
+            Found <strong>{{ results|length }} results</strong>
+            in {{ "%.2f"|format(search_time) }} ms
+        </div>
+
+        {% if results %}
+
+            {% for result in results %}
+
+                <div class="result">
+
+                    <a href="{{ result.url }}" target="_blank">
+                        {{ result.url }}
+                    </a>
+
+                    <div class="score">
+                        Relevance score: {{ "%.6f"|format(result.score) }}
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <div class="empty">
+                No results found. Try a different search.
+            </div>
+
+        {% endif %}
+
+    {% endif %}
+
+    <div class="footer">
+        Zot Zot Zot
+    </div>
+
+</div>
+
+</body>
+</html>

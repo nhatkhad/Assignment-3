@@ -85,10 +85,10 @@ def tokenize(text):
                 start = i
         else:
             # Include a final token when the text ends without a delimiter.
-    if start is not None:
+            if start is not None:
                 fileList.append(text[start:i])
                 # Track the start of the current token while scanning characters.
-    start = None
+            start = None
 
     # Include a final token when the text ends without a delimiter.
     if start is not None:
@@ -272,24 +272,24 @@ def merge_partial_indexes(partial_files):
                 line = line.strip()
 
                 # Ignore malformed lines that do not follow the term:postings format.
-    if ":" not in line:
-                    continue
+                if ":" not in line:
+                        continue
 
                 term, posting_data = line.split(":", 1)
 
-                # Extract each document ID and its term frequency from the serialized postings.
-    matches = re.findall(
-                    r"\(dID(\d+),tf([0-9.]+)\)",
-                    posting_data
-                )
+                    # Extract each document ID and its term frequency from the serialized postings.
+                matches = re.findall(
+                        r"\(dID(\d+),tf([0-9.]+)\)",
+                        posting_data
+                    )
 
                 if term not in merged:
-                    merged[term] = []
+                        merged[term] = []
 
                 for docID, tf in matches:
                     merged[term].append(
                         (int(docID), float(tf))
-                    )
+                        )
 
     return merged
 #RANKED QUERY RETRIEVAL
@@ -314,11 +314,11 @@ def ranked_search(query, seek_table, index_file, N):
     for term in terms:
 
         # Return early when the term has no recorded location in the index.
-    if term not in seek_table:
+        if term not in seek_table:
             return []
 
         line = get_postings(term, index_file, seek_table)
-        
+            
         postings = parse_posting(line)
 
         if not postings:
