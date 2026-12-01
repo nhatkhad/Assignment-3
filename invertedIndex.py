@@ -9,6 +9,7 @@ import json
 import math
 import re
 import time
+import heapq
 #global
 ps = PorterStemmer()
 #SCORING AND TEXT EXTRACTION
@@ -124,6 +125,16 @@ def write_partial_index(index, filename):
             f.write(
                 f"{word}:{','.join(postings)}\n"
             )
+
+def parse_index_line(line):
+    line = line.strip()
+
+    if ":" not in line:
+        return None, None
+
+    term, postings = line.split(":", 1)
+
+    return term, postings
 # Adds a document's term frequencies to the inverted index under its document ID.
 def updateIndex(index, freq, fId):
     """
@@ -192,7 +203,7 @@ def inverseIndex(folder):
     docMap = {}
     fId = 0
     partial_num = 0
-    FLUSH_SIZE = 10000
+    FLUSH_SIZE = 2000
     partial_files = []
 
     # Read each document, assign a compact ID, and add its terms to the current batch.
@@ -260,38 +271,87 @@ def create_index_file(index, index_file, seek_file):
         json.dump(seek_table, f)
 
 # Combines the postings from all batch files into one term-keyed index.
-def merge_partial_indexes(partial_files):
 
-    merged = {}
+def merge_partial_indexes(partial_files,
+                          output_index,
+                          seek_file):
+    #stores smallest term from each partial index
+    heap = []
+    #keep file handles open to read each partial index
+    files = []
 
-    # Read every batch file and append its postings under the matching term.
-    for filename in partial_files:
+    seek_table = {}
 
-        with open(filename, "r", encoding="utf-8") as f:
+    # Open all partial indexes
+    for file_num, filename in enumerate(partial_files):
 
-            for line in f:
+        f = open(filename, "r", encoding="utf-8")
+        files.append(f)
 
-                line = line.strip()
+        line = f.readline()
 
-                # Ignore malformed lines that do not follow the term:postings format.
-                if ":" not in line:
-                    continue
+        if line:
+            term, postings = parse_index_line(line)
 
-                term, posting_data = line.split(":", 1)
+            heapq.heappush(
+                heap,
+                (term, postings, file_num)
+            )
+    #write merged postings directly to the final index file
+    with open(output_index, "w",
+              encoding="utf-8") as out:
+        term_count = 0
+        #continue until every term from partial index has been processed
+        while heap:
 
-                    # Extract each document ID and its term frequency from the serialized postings.
-                matches = re.findall(
-                        r"\(dID(\d+),tf([0-9.]+)\)",
-                        posting_data
+            smallest_term = heap[0][0]
+
+            postings_for_term = []
+
+            #
+            # Collect every occurrence of that term
+            #
+            while heap and heap[0][0] == smallest_term:
+
+                term, postings, file_num = heapq.heappop(heap)
+
+                postings_for_term.append(postings)
+
+                next_line = files[file_num].readline()
+
+                if next_line:
+
+                    next_term, next_postings = (
+                        parse_index_line(next_line)
                     )
+                    #insert next term from that file into the heap
+                    heapq.heappush(
+                        heap,
+                        (
+                            next_term,
+                            next_postings,
+                            file_num
+                        )
+                    )
+            #count unique term in the final vocabulary
+            term_count += 1
+            seek_table[smallest_term] = out.tell()
 
-                if term not in merged:
-                    merged[term] = []
+            out.write(
+                smallest_term
+                + ":"
+                + ",".join(postings_for_term)
+                + "\n"
+            )
 
-                for docID, tf in matches:
-                    merged[term].append((int(docID), float(tf)))
+    for f in files:
+        f.close()
 
-    return merged
+    with open(seek_file, "w",
+              encoding="utf-8") as f:
+
+        json.dump(seek_table, f)
+    return term_count
 #RANKED QUERY RETRIEVAL
 
 
@@ -382,19 +442,13 @@ def build_index():
         # Build batches, merge them, then report the collection size before saving outputs.
         partial_files, docMap = inverseIndex(json_files)
 
-        merged_index = merge_partial_indexes(
-            partial_files
-        )
-
-        print("Documents:", len(docMap))
-        print("Terms:", len(merged_index))
-
-        # Save the merged postings and their seek table for query-time access.
-        create_index_file(
-            merged_index,
+        term_count = merge_partial_indexes(
+            partial_files,
             index_file,
             seek_file
         )
+        print("Documents:", len(docMap))
+        print("Terms:", term_count)
 
         with open( "docMap.json","w", encoding="utf-8") as f:
             json.dump(docMap, f)
